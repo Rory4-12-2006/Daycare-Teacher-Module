@@ -223,6 +223,7 @@
             // 
             // dtpReportDate
             // 
+            this.dtpReportDate.Format = System.Windows.Forms.DateTimePickerFormat.Short;
             this.dtpReportDate.Location = new System.Drawing.Point(870, 119);
             this.dtpReportDate.Name = "dtpReportDate";
             this.dtpReportDate.ShowUpDown = true;
@@ -247,7 +248,7 @@
             this.lblProtein.Name = "lblProtein";
             this.lblProtein.Size = new System.Drawing.Size(103, 31);
             this.lblProtein.TabIndex = 21;
-            this.lblProtein.Text = "Protien";
+            this.lblProtein.Text = "Protein";
             // 
             // lblFruitsVeg
             // 
@@ -316,8 +317,8 @@
             this.Controls.Add(this.lblSelectChild);
             this.Controls.Add(this.lblPageTitle);
             this.Name = "form3_teacher";
-            this.Text = "Form1";
-            this.Load += new System.EventHandler(this.form3_teacher_Load_1);
+            this.Text = "Daily Report";
+            this.Load += new System.EventHandler(this.form3_teacher_Load);
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -350,4 +351,4 @@
         private System.Windows.Forms.ComboBox cmbCarbs;
         private System.Windows.Forms.ComboBox cmbFruitsVeg;
     }
-}
+}

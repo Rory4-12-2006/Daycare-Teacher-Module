@@ -39,6 +39,7 @@
             this.lblWelcome.Font = new System.Drawing.Font("Microsoft YaHei", 20F, ((System.Drawing.FontStyle)((System.Drawing.FontStyle.Bold | System.Drawing.FontStyle.Italic))), System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.lblWelcome.ForeColor = System.Drawing.Color.IndianRed;
             this.lblWelcome.Location = new System.Drawing.Point(362, 98);
+            this.lblWelcome.AutoSize = true;
             this.lblWelcome.Name = "lblWelcome";
             this.lblWelcome.Size = new System.Drawing.Size(611, 104);
             this.lblWelcome.TabIndex = 0;
@@ -75,7 +76,7 @@
             this.btnLogout.TabIndex = 3;
             this.btnLogout.Text = "Log Out";
             this.btnLogout.UseVisualStyleBackColor = true;
-            this.btnLogout.Click += new System.EventHandler(this.btnLogout_Click_1);
+            this.btnLogout.Click += new System.EventHandler(this.btnLogout_Click);
             // 
             // Form1_teacher
             // 
@@ -87,7 +88,7 @@
             this.Controls.Add(this.btnManageAttendance);
             this.Controls.Add(this.lblWelcome);
             this.Name = "Form1_teacher";
-            this.Text = "Form1";
+            this.Text = "Teacher Dashboard";
             this.Load += new System.EventHandler(this.Form1_teacher_Load);
             this.ResumeLayout(false);
 

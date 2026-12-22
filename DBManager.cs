@@ -1,99 +1,52 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Data.SqlClient;
+using System.Configuration;
 using System.Data;
-using System.Windows.Forms;
+using System.Data.SqlClient;
 
 namespace DayCareCenter
 {
+    // Runs SQL commands. Values are always passed as parameters, never joined into the query text.
     public class DBManager
     {
-        static string DB_Connection_String = @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=DaycareManagement;Integrated Security=True";
-        SqlConnection myConnection;
+        private readonly string connectionString =
+            ConfigurationManager.ConnectionStrings["Daycare"].ConnectionString;
 
-        public DBManager()
+        public int ExecuteNonQuery(string query, params SqlParameter[] parameters)
         {
-            myConnection = new SqlConnection(DB_Connection_String);
-            try
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            using (SqlCommand command = new SqlCommand(query, connection))
             {
-                myConnection.Open();
-                Console.WriteLine("The DB connection is opened successfully");
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine("The DB connection is failed");
-                Console.WriteLine(e.ToString());
+                command.Parameters.AddRange(parameters);
+                connection.Open();
+                return command.ExecuteNonQuery();
             }
         }
 
-        public int ExecuteNonQuery(string query)
+        public DataTable ExecuteReader(string query, params SqlParameter[] parameters)
         {
-            try
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            using (SqlCommand command = new SqlCommand(query, connection))
             {
-                SqlCommand myCommand = new SqlCommand(query, myConnection);
-                return myCommand.ExecuteNonQuery();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(ex.Message);
-                return 0;
-            }
-        }
-
-        public DataTable ExecuteReader(string query)
-        {
-            try
-            {
-                SqlCommand myCommand = new SqlCommand(query, myConnection);
-                SqlDataReader reader = myCommand.ExecuteReader();
-                if (reader.HasRows)
+                command.Parameters.AddRange(parameters);
+                connection.Open();
+                using (SqlDataReader reader = command.ExecuteReader())
                 {
-                    DataTable dt = new DataTable();
-                    dt.Load(reader);
-                    reader.Close();
-                    return dt;
-                }
-                else
-                {
-                    return null;
+                    DataTable table = new DataTable();
+                    table.Load(reader);
+                    return table;
                 }
             }
-            catch (Exception ex)
-            {
-                Console.WriteLine(ex.Message);
-                return null;
-            }
         }
 
-        public object ExecuteScalar(string query)
+        // Returns null when the query finds no row.
+        public object ExecuteScalar(string query, params SqlParameter[] parameters)
         {
-            try
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            using (SqlCommand command = new SqlCommand(query, connection))
             {
-                SqlCommand myCommand = new SqlCommand(query, myConnection);
-                return myCommand.ExecuteScalar();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(ex.Message);
-                return 0;
+                command.Parameters.AddRange(parameters);
+                connection.Open();
+                return command.ExecuteScalar();
             }
         }
-
-        public void CloseConnection()
-        {
-            try
-            {
-                myConnection.Close();
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
-        }
-
-
     }
 }
-;

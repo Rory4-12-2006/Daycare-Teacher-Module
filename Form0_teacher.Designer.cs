@@ -68,8 +68,8 @@
             // txtPassword
             // 
             this.txtPassword.Location = new System.Drawing.Point(531, 303);
-            this.txtPassword.Multiline = true;
             this.txtPassword.Name = "txtPassword";
+            this.txtPassword.UseSystemPasswordChar = true;
             this.txtPassword.Size = new System.Drawing.Size(170, 48);
             this.txtPassword.TabIndex = 3;
             // 
@@ -122,8 +122,7 @@
             this.Controls.Add(this.labelpassword);
             this.Controls.Add(this.labelusername);
             this.Name = "Form0_teacher";
-            this.Text = "Form0_teacher";
-//            this.Load += new System.EventHandler(this.Form0_teacher_Load_1);
+            this.Text = "Teacher Login";
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -139,4 +138,4 @@
         private System.Windows.Forms.Button btnBack;
         private System.Windows.Forms.Button btnChangePassword;
     }
-}
+}

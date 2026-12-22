@@ -1,137 +1,100 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
+using System;
 using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace DayCareCenter
 {
+    // Attendance: check children in and out, then save
     public partial class Form2_teacher : Form
     {
-        Controller controllerObj;
+        private readonly Controller controllerObj = new Controller();
 
         public Form2_teacher()
         {
             InitializeComponent();
-            controllerObj = new Controller();
+            dgvAttendance.ReadOnly = true;
+            dtpAttendanceDate.MaxDate = DateTime.Today;
         }
 
-        // ==========================================
-        // LOAD: Get Students for this Teacher
-        // ==========================================
         private void Form2_teacher_Load(object sender, EventArgs e)
         {
-            // 1. Get the list of students from the database
-            DataTable dt = controllerObj.GetStudentsForTeacher(Controller.LoggedInTeacherId);
+            LoadAttendance();
+        }
 
-            // 2. Bind the data to the grid
-            dgvAttendance.DataSource = dt;
+        private void dtpAttendanceDate_ValueChanged(object sender, EventArgs e)
+        {
+            LoadAttendance();
+        }
 
-            // 3. Add "Helper Columns" for the interface if they don't exist yet
-            // These columns allow the teacher to see the status before saving
-            if (!dgvAttendance.Columns.Contains("Status"))
-            {
-                dgvAttendance.Columns.Add("Status", "Status");
-                dgvAttendance.Columns.Add("CheckIn", "In Time");
-                dgvAttendance.Columns.Add("CheckOut", "Out Time");
-            }
+        // Shows the children with what is already saved for the chosen day.
+        private void LoadAttendance()
+        {
+            DataTable students = controllerObj.GetAttendance(Controller.LoggedInTeacherId, dtpAttendanceDate.Value);
+
+            dgvAttendance.DataSource = students;
+            dgvAttendance.Columns["CHILD_ID"].HeaderText = "ID";
+            dgvAttendance.Columns["FullName"].HeaderText = "Name";
+            dgvAttendance.Columns["CHECK_IN_TIME"].HeaderText = "In Time";
+            dgvAttendance.Columns["CHECK_OUT_TIME"].HeaderText = "Out Time";
+            chkSelectAll.Checked = false;
         }
 
         private void btnCheckIn_Click(object sender, EventArgs e)
         {
-            if (dgvAttendance.SelectedRows.Count > 0)
+            if (!HasSelection())
+                return;
+
+            int skipped = 0;
+            foreach (DataGridViewRow row in dgvAttendance.SelectedRows)
             {
-                foreach (DataGridViewRow row in dgvAttendance.SelectedRows)
-                {
-                    row.Cells["Status"].Value = "Present";
-                    row.Cells["CheckIn"].Value = DateTime.Now.ToString("HH:mm");
-                }
-            }
-            else
-            {
-                MessageBox.Show("Please select at least one student.");
+                if (CellText(row, "CHECK_IN_TIME") == "")
+                    row.Cells["CHECK_IN_TIME"].Value = DateTime.Now.ToString("HH:mm");
+                else
+                    skipped++;
             }
 
+            if (skipped > 0)
+                MessageBox.Show(skipped + " student(s) already checked in.");
         }
 
         private void btnCheckOut_Click(object sender, EventArgs e)
         {
-            if (dgvAttendance.SelectedRows.Count > 0)
+            if (!HasSelection())
+                return;
+
+            int skipped = 0;
+            foreach (DataGridViewRow row in dgvAttendance.SelectedRows)
             {
-                foreach (DataGridViewRow row in dgvAttendance.SelectedRows)
-                {
-                    // 1. Get the current status safely (handle if it's null)
-                    string currentStatus = "";
-                    if (row.Cells["Status"].Value != null)
-                    {
-                        currentStatus = row.Cells["Status"].Value.ToString();
-                    }
-
-                    // 2. CHECK: Only allow Check Out if they are currently "Checked In"
-                    if (currentStatus == "Checked In")
-                    {
-                        row.Cells["Status"].Value = "Checked Out";
-                        row.Cells["CheckOut"].Value = DateTime.Now.ToString("HH:mm");
-                    }
-                    else if (currentStatus == "Checked Out")
-                    {
-                        MessageBox.Show("This student is already checked out.");
-                    }
-                    else
-                    {
-                        // If status is "Absent" or empty
-                        MessageBox.Show("Cannot Check Out! This student has not Checked In yet.");
-                    }
-                }
+                // A child can only check out after checking in, and only once.
+                if (CellText(row, "CHECK_IN_TIME") != "" && CellText(row, "CHECK_OUT_TIME") == "")
+                    row.Cells["CHECK_OUT_TIME"].Value = DateTime.Now.ToString("HH:mm");
+                else
+                    skipped++;
             }
-            else
-            {
-                MessageBox.Show("Please select at least one student.");
-            }
-        }
 
-        private void btnBack_Click(object sender, EventArgs e)
-        {
-            Form1_teacher dashboard = new Form1_teacher();
-            dashboard.Show();
-            this.Close();
-
+            if (skipped > 0)
+                MessageBox.Show(skipped + " student(s) have not checked in yet, or already checked out.");
         }
 
         private void btnSave_Click(object sender, EventArgs e)
         {
-            try
+            int saved = 0;
+            foreach (DataGridViewRow row in dgvAttendance.Rows)
             {
-                int count = 0;
-                foreach (DataGridViewRow row in dgvAttendance.Rows)
-                {
-                    // Ensure we have a valid Child ID in this row
-                    if (row.Cells["CHILD_ID"].Value != null)
-                    {
-                        int childId = Convert.ToInt32(row.Cells["CHILD_ID"].Value);
+                string checkIn = CellText(row, "CHECK_IN_TIME");
+                if (checkIn == "")
+                    continue;
 
-                        // Get the time values (handle nulls if they haven't checked in/out)
-                        string checkIn = row.Cells["CheckIn"].Value == null ? "" : row.Cells["CheckIn"].Value.ToString();
-                        string checkOut = row.Cells["CheckOut"].Value == null ? "" : row.Cells["CheckOut"].Value.ToString();
+                int childId = Convert.ToInt32(row.Cells["CHILD_ID"].Value);
+                if (controllerObj.SaveAttendance(childId, dtpAttendanceDate.Value, checkIn, CellText(row, "CHECK_OUT_TIME")))
+                    saved++;
+            }
+            MessageBox.Show("Attendance saved for " + saved + " student(s).");
+        }
 
-                        // Only save if there is at least a check-in time
-                        if (!string.IsNullOrEmpty(checkIn))
-                        {
-                            controllerObj.SaveAttendance(childId, dtpAttendanceDate.Value, checkIn, checkOut);
-                            count++;
-                        }
-                    }
-                }
-                MessageBox.Show("Attendance saved for " + count + " students!");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error saving attendance: " + ex.Message);
-            }
+        private void btnBack_Click(object sender, EventArgs e)
+        {
+            Navigation.GoTo(this, new Form1_teacher());
         }
 
         private void chkSelectAll_CheckedChanged(object sender, EventArgs e)
@@ -140,6 +103,20 @@ namespace DayCareCenter
                 dgvAttendance.SelectAll();
             else
                 dgvAttendance.ClearSelection();
+        }
+
+        private bool HasSelection()
+        {
+            if (dgvAttendance.SelectedRows.Count > 0)
+                return true;
+
+            MessageBox.Show("Please select at least one student.");
+            return false;
+        }
+
+        private static string CellText(DataGridViewRow row, string column)
+        {
+            return Convert.ToString(row.Cells[column].Value);
         }
     }
 }

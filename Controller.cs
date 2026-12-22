@@ -1,213 +1,139 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System;
 using System.Data;
-using System.Windows.Forms;
+using System.Data.SqlClient;
 
 namespace DayCareCenter
 {
     public class Controller
     {
-        DBManager dbMan;
+        private readonly DBManager dbMan = new DBManager();
 
-        // 1. STATIC VARIABLE: Stores the ID of the teacher who is currently logged in.
-        // We make it 'static' so it is shared across all forms.
+        // The teacher who is logged in now. Static, so all the forms share it.
         public static int LoggedInTeacherId = 0;
 
-        public Controller()
-        {
-            dbMan = new DBManager();
-        }
-
-        public void TerminateConnection()
-        {
-            dbMan.CloseConnection();
-        }
-
-        // =========================================================================
-        //  FUNCTION 1: LOGIN TEACHER
-        //  Checks if username/password matches. Returns ID if success, 0 if fail.
-        // =========================================================================
+        // Returns the teacher's ID, or 0 if the username or password is wrong.
         public int LoginTeacher(string username, string password)
         {
-            string query = "SELECT TEACHER_ID FROM TEACHER WHERE USER_NAME = '" + username + "' AND PASSWORD = '" + password + "'";
-            object result = dbMan.ExecuteScalar(query);
+            DataTable result = dbMan.ExecuteReader(
+                "SELECT TEACHER_ID, PASSWORD FROM TEACHER WHERE USER_NAME = @username",
+                new SqlParameter("@username", username));
 
-            if (result != null)
-                return Convert.ToInt32(result);
-            else
+            if (result.Rows.Count == 0)
                 return 0;
+
+            DataRow teacher = result.Rows[0];
+            if (!PasswordHasher.Verify(password, teacher["PASSWORD"].ToString()))
+                return 0;
+
+            return Convert.ToInt32(teacher["TEACHER_ID"]);
         }
+
         public string GetTeacherName(int teacherId)
         {
-            string query = "SELECT F_NAME + ' ' + L_NAME FROM TEACHER WHERE TEACHER_ID = " + teacherId;
-            object result = dbMan.ExecuteScalar(query);
+            object result = dbMan.ExecuteScalar(
+                "SELECT F_NAME + ' ' + L_NAME FROM TEACHER WHERE TEACHER_ID = @teacherId",
+                new SqlParameter("@teacherId", teacherId));
 
-            if (result != null)
-                return result.ToString();
-            else
-                return "Teacher";
+            return result == null ? "Teacher" : result.ToString();
         }
-        public int ChangeTeacherPassword(string username, string oldPassword, string newPassword)
+
+        // Changes the password only if the username and the old password are correct.
+        public bool ChangeTeacherPassword(string username, string oldPassword, string newPassword)
         {
-            // We try to update the password ONLY if the username AND old password are correct.
-            string query = "UPDATE TEACHER SET PASSWORD = '" + newPassword + "' " +
-                           "WHERE USER_NAME = '" + username + "' AND PASSWORD = '" + oldPassword + "'";
+            int teacherId = LoginTeacher(username, oldPassword);
+            if (teacherId == 0)
+                return false;
 
-            // ExecuteNonQuery returns the number of rows affected.
-            // If it returns 1, it worked. If 0, the username or old password was wrong.
-            return dbMan.ExecuteNonQuery(query);
+            return dbMan.ExecuteNonQuery(
+                "UPDATE TEACHER SET PASSWORD = @password WHERE TEACHER_ID = @teacherId",
+                new SqlParameter("@password", PasswordHasher.Hash(newPassword)),
+                new SqlParameter("@teacherId", teacherId)) > 0;
         }
-        // =========================================================================
-        //  FUNCTION 2: GET STUDENTS LIST
-        //  Gets all children assigned to the logged-in teacher's classes.
-        // =========================================================================
+
+        // All the children in the teacher's classes.
         public DataTable GetStudentsForTeacher(int teacherId)
         {
-            string query = @"
+            return dbMan.ExecuteReader(@"
                 SELECT DISTINCT C.CHILD_ID, C.F_NAME + ' ' + C.L_NAME AS FullName
                 FROM TEACHER_CLASS TC
-                JOIN CLASS CL ON TC.CLASS_ID = CL.CLASS_ID
-                JOIN CHILD_CLASS CC ON CL.CLASS_ID = CC.CLASS_ID
+                JOIN CHILD_CLASS CC ON TC.CLASS_ID = CC.CLASS_ID
                 JOIN CHILD C ON CC.CHILD_ID = C.CHILD_ID
-                WHERE TC.TEACHER_ID = " + teacherId;
-
-            return dbMan.ExecuteReader(query);
+                WHERE TC.TEACHER_ID = @teacherId
+                ORDER BY FullName",
+                new SqlParameter("@teacherId", teacherId));
         }
 
-        // =========================================================================
-        //  FUNCTION 3: SAVE ATTENDANCE
-        //  Inserts a new record or Updates if one already exists for today.
-        // =========================================================================
-        public int SaveAttendance(int childId, DateTime date, string checkIn, string checkOut)
+        // The same children, with the attendance already saved for the given day.
+        public DataTable GetAttendance(int teacherId, DateTime date)
         {
-            string dateStr = date.ToString("yyyy-MM-dd");
-
-            // Check if a record already exists for this child on this day
-            string checkQuery = "SELECT COUNT(*) FROM DAILY_RECORD WHERE CHILD_ID = " + childId + " AND DATE_RECORDED = '" + dateStr + "' AND RECNUM = 1";
-            object result = dbMan.ExecuteScalar(checkQuery);
-            int count = (result != null) ? Convert.ToInt32(result) : 0;
-
-            string query;
-            if (count > 0)
-            {
-                // Update existing record
-                query = "UPDATE DAILY_RECORD SET CHECK_IN_TIME = '" + checkIn + "', CHECK_OUT_TIME = '" + checkOut + "' " +
-                        "WHERE CHILD_ID = " + childId + " AND DATE_RECORDED = '" + dateStr + "' AND RECNUM = 1";
-            }
-            else
-            {
-                // Insert new record
-                query = "INSERT INTO DAILY_RECORD (CHILD_ID, RECNUM, DATE_RECORDED, CHECK_IN_TIME, CHECK_OUT_TIME) " +
-                        "VALUES (" + childId + ", 1, '" + dateStr + "', '" + checkIn + "', '" + checkOut + "')";
-            }
-
-            return dbMan.ExecuteNonQuery(query);
+            return dbMan.ExecuteReader(@"
+                SELECT DISTINCT C.CHILD_ID, C.F_NAME + ' ' + C.L_NAME AS FullName,
+                       D.CHECK_IN_TIME, D.CHECK_OUT_TIME
+                FROM TEACHER_CLASS TC
+                JOIN CHILD_CLASS CC ON TC.CLASS_ID = CC.CLASS_ID
+                JOIN CHILD C ON CC.CHILD_ID = C.CHILD_ID
+                LEFT JOIN DAILY_RECORD D ON D.CHILD_ID = C.CHILD_ID AND D.DATE_RECORDED = @date
+                WHERE TC.TEACHER_ID = @teacherId
+                ORDER BY FullName",
+                new SqlParameter("@teacherId", teacherId),
+                new SqlParameter("@date", date.Date));
         }
 
-        // =========================================================================
-        //  FUNCTION 4: SAVE DAILY REPORT
-        //  Saves food, nap, and mood data.
-        // =========================================================================
-        //public int SaveDailyReport(int childId, DateTime date, string protein, string carbs, string fruitVeg,
-        //                           string napStart, string napEnd, string mood, string notes)
-        //{
-        //    string dateStr = date.ToString("yyyy-MM-dd");
-
-        //    // Check if record exists
-        //    string checkQuery = "SELECT COUNT(*) FROM DAILY_RECORD WHERE CHILD_ID = " + childId + " AND DATE_RECORDED = '" + dateStr + "' AND RECNUM = 1";
-        //    object result = dbMan.ExecuteScalar(checkQuery);
-        //    int count = (result != null) ? Convert.ToInt32(result) : 0;
-
-        //    string query;
-        //    if (count == 0)
-        //    {
-        //        // Insert new
-        //        query = "INSERT INTO DAILY_RECORD (CHILD_ID, RECNUM, DATE_RECORDED, CHECK_IN_TIME, FOOD_PROTEIN, FOOD_CARBS, FOOD_FRUITS_AND_VEGETABLES, NAP_START_TIME, NAP_END_TIME, MOOD, ACTIVITY_NOTES) " +
-        //                "VALUES (" + childId + ", 1, '" + dateStr + "', '00:00', '" + protein + "', '" + carbs + "', '" + fruitVeg + "', '" + napStart + "', '" + napEnd + "', '" + mood + "', '" + notes + "')";
-        //    }
-        //    else
-        //    {
-        //        // Update existing
-        //        query = "UPDATE DAILY_RECORD SET " +
-        //                "FOOD_PROTEIN = '" + protein + "', " +
-        //                "FOOD_CARBS = '" + carbs + "', " +
-        //                "FOOD_FRUITS_AND_VEGETABLES = '" + fruitVeg + "', " +
-        //                "NAP_START_TIME = '" + napStart + "', " +
-        //                "NAP_END_TIME = '" + napEnd + "', " +
-        //                "MOOD = '" + mood + "', " +
-        //                "ACTIVITY_NOTES = '" + notes + "' " +
-        //                "WHERE CHILD_ID = " + childId + " AND DATE_RECORDED = '" + dateStr + "' AND RECNUM = 1";
-        //    }
-
-        //    return dbMan.ExecuteNonQuery(query);
-        //}
-        // ==========================================
-        // UPDATED FUNCTION: Save Daily Report (With Error Debugging)
-        // ==========================================
-        public int SaveDailyReport(int childId, DateTime date, string protein, string carbs, string fruitVeg, string napStart, string napEnd, string mood, string notes)
+        // Each child has one record per day. Attendance and the daily report share it,
+        // so each function updates only its own columns.
+        public bool SaveAttendance(int childId, DateTime date, string checkIn, string checkOut)
         {
-            // 1. Clean data
-            notes = notes.Replace("'", "");
-            string dateStr = date.ToString("yyyy-MM-dd");
+            return SaveDailyRecord(childId, date,
+                "CHECK_IN_TIME = @checkIn, CHECK_OUT_TIME = @checkOut",
+                new SqlParameter("@checkIn", ValueOrNull(checkIn)),
+                new SqlParameter("@checkOut", ValueOrNull(checkOut)));
+        }
 
-            // 2. Setup Connection
-            string connString = @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=DaycareManagement;Integrated Security=True";
+        public bool SaveDailyReport(int childId, DateTime date, string protein, string carbs, string fruitVeg,
+                                    string napStart, string napEnd, string mood, string notes)
+        {
+            return SaveDailyRecord(childId, date,
+                @"FOOD_PROTEIN = @protein, FOOD_CARBS = @carbs, FOOD_FRUITS_AND_VEGETABLES = @fruitVeg,
+                  NAP_START_TIME = @napStart, NAP_END_TIME = @napEnd, MOOD = @mood, ACTIVITY_NOTES = @notes",
+                new SqlParameter("@protein", protein),
+                new SqlParameter("@carbs", carbs),
+                new SqlParameter("@fruitVeg", fruitVeg),
+                new SqlParameter("@napStart", napStart),
+                new SqlParameter("@napEnd", napEnd),
+                new SqlParameter("@mood", mood),
+                new SqlParameter("@notes", ValueOrNull(notes)));
+        }
 
-            using (System.Data.SqlClient.SqlConnection conn = new System.Data.SqlClient.SqlConnection(connString))
-            {
-                try
-                {
-                    conn.Open();
+        // Creates the child's record for that day if it is missing, then fills in the given columns.
+        // 'columns' is always fixed text from this class, never something the user typed.
+        private bool SaveDailyRecord(int childId, DateTime date, string columns, params SqlParameter[] values)
+        {
+            string query = @"
+                SET XACT_ABORT ON;
+                BEGIN TRANSACTION;
 
-                    // STEP A: Check if a report ALREADY exists for this specific date
-                    string checkQuery = "SELECT RECNUM FROM DAILY_RECORD WHERE CHILD_ID = " + childId + " AND DATE_RECORDED = '" + dateStr + "'";
-                    System.Data.SqlClient.SqlCommand checkCmd = new System.Data.SqlClient.SqlCommand(checkQuery, conn);
-                    object existingRecNum = checkCmd.ExecuteScalar();
+                IF NOT EXISTS (SELECT 1 FROM DAILY_RECORD WITH (UPDLOCK, HOLDLOCK)
+                               WHERE CHILD_ID = @childId AND DATE_RECORDED = @date)
+                    INSERT INTO DAILY_RECORD (CHILD_ID, RECNUM, DATE_RECORDED)
+                    SELECT @childId, ISNULL(MAX(RECNUM), 0) + 1, @date
+                    FROM DAILY_RECORD WHERE CHILD_ID = @childId;
 
-                    string query;
+                UPDATE DAILY_RECORD SET " + columns + @"
+                WHERE CHILD_ID = @childId AND DATE_RECORDED = @date;
 
-                    if (existingRecNum != null)
-                    {
-                        // === SCENARIO 1: UPDATE EXISTING ===
-                        // We found a report for today. Let's just update the details.
-                        int recNum = Convert.ToInt32(existingRecNum);
+                COMMIT;";
 
-                        query = "UPDATE DAILY_RECORD SET " +
-                                "FOOD_PROTEIN = '" + protein + "', " +
-                                "FOOD_CARBS = '" + carbs + "', " +
-                                "FOOD_FRUITS_AND_VEGETABLES = '" + fruitVeg + "', " +
-                                "NAP_START_TIME = '" + napStart + "', " +
-                                "NAP_END_TIME = '" + napEnd + "', " +
-                                "MOOD = '" + mood + "', " +
-                                "ACTIVITY_NOTES = '" + notes + "' " +
-                                "WHERE CHILD_ID = " + childId + " AND RECNUM = " + recNum;
-                    }
-                    else
-                    {
-                        // === SCENARIO 2: INSERT NEW (WITH HISTORY) ===
-                        // No report for today. We need a NEW Record Number (e.g., 1, 2, 3...)
-                        // valid for this child so we don't get the "Primary Key" error again.
+            SqlParameter[] parameters = new SqlParameter[values.Length + 2];
+            values.CopyTo(parameters, 0);
+            parameters[values.Length] = new SqlParameter("@childId", childId);
+            parameters[values.Length + 1] = new SqlParameter("@date", date.Date);
 
-                        string nextIdQuery = "SELECT ISNULL(MAX(RECNUM), 0) + 1 FROM DAILY_RECORD WHERE CHILD_ID = " + childId;
-                        System.Data.SqlClient.SqlCommand nextIdCmd = new System.Data.SqlClient.SqlCommand(nextIdQuery, conn);
-                        int newRecNum = Convert.ToInt32(nextIdCmd.ExecuteScalar());
+            return dbMan.ExecuteNonQuery(query, parameters) > 0;
+        }
 
-                        query = "INSERT INTO DAILY_RECORD (CHILD_ID, RECNUM, DATE_RECORDED, CHECK_IN_TIME, CHECK_OUT_TIME, NAP_START_TIME, NAP_END_TIME, FOOD_PROTEIN, FOOD_CARBS, FOOD_FRUITS_AND_VEGETABLES, MOOD, ACTIVITY_NOTES) " +
-                                "VALUES (" + childId + ", " + newRecNum + ", '" + dateStr + "', '00:00', '00:00', '" + napStart + "', '" + napEnd + "', '" + protein + "', '" + carbs + "', '" + fruitVeg + "', '" + mood + "', '" + notes + "')";
-                    }
-
-                    // STEP B: Run the final query
-                    System.Data.SqlClient.SqlCommand finalCmd = new System.Data.SqlClient.SqlCommand(query, conn);
-                    return finalCmd.ExecuteNonQuery();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("CRITICAL ERROR: " + ex.Message);
-                    return 0;
-                }
-            }
+        private static object ValueOrNull(string text)
+        {
+            return string.IsNullOrWhiteSpace(text) ? (object)DBNull.Value : text;
         }
     }
 }

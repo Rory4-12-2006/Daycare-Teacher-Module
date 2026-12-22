@@ -108,6 +108,7 @@
             this.dtpAttendanceDate.ShowUpDown = true;
             this.dtpAttendanceDate.Size = new System.Drawing.Size(200, 26);
             this.dtpAttendanceDate.TabIndex = 5;
+            this.dtpAttendanceDate.ValueChanged += new System.EventHandler(this.dtpAttendanceDate_ValueChanged);
             // 
             // chkSelectAll
             // 
@@ -158,7 +159,7 @@
             this.Controls.Add(this.dgvAttendance);
             this.Controls.Add(this.lblPageTitle);
             this.Name = "Form2_teacher";
-            this.Text = "Form1";
+            this.Text = "Attendance";
             this.Load += new System.EventHandler(this.Form2_teacher_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgvAttendance)).EndInit();
             this.ResumeLayout(false);
@@ -178,4 +179,4 @@
         private System.Windows.Forms.Label lblDateLabel;
         private System.Windows.Forms.Button btnSave;
     }
-}
+}

@@ -104,8 +104,7 @@
             this.Controls.Add(this.btnParent);
             this.Controls.Add(this.btnTeacher);
             this.Name = "Formmain";
-            this.Text = "Formmain";
-            this.Load += new System.EventHandler(this.Formmain_Load);
+            this.Text = "DayCare System";
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -119,4 +118,4 @@
         private System.Windows.Forms.Button btnNurse;
         private System.Windows.Forms.Label lblTitle;
     }
-}
+}

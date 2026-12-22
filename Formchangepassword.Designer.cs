@@ -71,7 +71,6 @@
             this.lblOldPass.Size = new System.Drawing.Size(187, 31);
             this.lblOldPass.TabIndex = 2;
             this.lblOldPass.Text = "Old Password:";
-            this.lblOldPass.Click += new System.EventHandler(this.label3_Click);
             // 
             // lblNewPass
             // 
@@ -81,7 +80,7 @@
             this.lblNewPass.Name = "lblNewPass";
             this.lblNewPass.Size = new System.Drawing.Size(198, 31);
             this.lblNewPass.TabIndex = 3;
-            this.lblNewPass.Text = "New Passwrod:";
+            this.lblNewPass.Text = "New Password:";
             // 
             // lblConfirm
             // 
@@ -126,6 +125,7 @@
             // 
             this.txtOldPassword.Location = new System.Drawing.Point(340, 206);
             this.txtOldPassword.Name = "txtOldPassword";
+            this.txtOldPassword.UseSystemPasswordChar = true;
             this.txtOldPassword.Size = new System.Drawing.Size(100, 26);
             this.txtOldPassword.TabIndex = 8;
             // 
@@ -133,6 +133,7 @@
             // 
             this.txtNewPassword.Location = new System.Drawing.Point(340, 292);
             this.txtNewPassword.Name = "txtNewPassword";
+            this.txtNewPassword.UseSystemPasswordChar = true;
             this.txtNewPassword.Size = new System.Drawing.Size(100, 26);
             this.txtNewPassword.TabIndex = 9;
             // 
@@ -140,6 +141,7 @@
             // 
             this.txtConfirmPassword.Location = new System.Drawing.Point(340, 373);
             this.txtConfirmPassword.Name = "txtConfirmPassword";
+            this.txtConfirmPassword.UseSystemPasswordChar = true;
             this.txtConfirmPassword.Size = new System.Drawing.Size(100, 26);
             this.txtConfirmPassword.TabIndex = 10;
             // 
@@ -160,8 +162,7 @@
             this.Controls.Add(this.lblUser);
             this.Controls.Add(this.label1);
             this.Name = "Formchangepassword";
-            this.Text = "Formchangepassword";
-            this.Load += new System.EventHandler(this.Formchangepassword_Load);
+            this.Text = "Change Password";
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -181,4 +182,4 @@
         private System.Windows.Forms.TextBox txtNewPassword;
         private System.Windows.Forms.TextBox txtConfirmPassword;
     }
-}
+}
